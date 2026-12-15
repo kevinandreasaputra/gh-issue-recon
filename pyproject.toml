@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gh-issue-recon"
+version = "0.1.0"
+description = "Scan GitHub issues, deduplicate repeated problems, and rank evidence for the smallest useful tool."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+keywords = ["github", "issues", "triage", "open-source", "recon"]
+
+[project.scripts]
+gh-issue-recon = "gh_issue_recon.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

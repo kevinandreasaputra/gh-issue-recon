@@ -1,0 +1,10 @@
+{
+  "repos": [
+    "langchain-ai/langchain",
+    "langchain-ai/langgraph",
+    "anthropics/anthropic-sdk-python",
+    "openai/openai-python"
+  ],
+  "days": 14,
+  "limit": 15
+}
