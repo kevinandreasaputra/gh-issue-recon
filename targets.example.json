@@ -3,8 +3,13 @@
     "langchain-ai/langchain",
     "langchain-ai/langgraph",
     "anthropics/anthropic-sdk-python",
-    "openai/openai-python"
+    "openai/openai-python",
+    "langchain-ai/langmem",
+    "pydantic/pydantic-ai",
+    "modelcontextprotocol/python-sdk",
+    "letta-ai/letta"
   ],
   "days": 14,
-  "limit": 15
+  "limit": 15,
+  "note": "15 Des 2026: ditambah repo kecil/sedang (langmem 1.8k stars, pydantic-ai, MCP python-sdk, letta). Repo raksasa issue barunya langsung diserbu fix oleh contributor lain; repo kecil/sedang peluang PR-nya nyata dan masalahnya belum diklaim duluan."
 }
