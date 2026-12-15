@@ -78,6 +78,23 @@ def cmd_add_source(args) -> int:
     return 0
 
 
+def cmd_update(args) -> int:
+    ledger = Ledger(args.ledger)
+    try:
+        cand = ledger.update_candidate(
+            args.key, status=args.status or None, verdict=args.verdict,
+            notes=args.notes,
+            existing_fix=True if args.existing_fix else None,
+            workaround=True if args.workaround else None,
+        )
+    except KeyError as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    ledger.save()
+    print(f"{cand.key} status={cand.status} b={cand.b} score={cand.score()['points']} existing_fix={cand.existing_fix}")
+    return 0
+
+
 def cmd_rank(args) -> int:
     ledger = Ledger(args.ledger)
     report = render_report(ledger, limit=args.limit)
@@ -115,6 +132,16 @@ def main(argv=None) -> int:
     s.add_argument("--match-url", default="", help="attach to candidate containing this issue URL")
     s.add_argument("--problem-key", default="", help="attach by shared title keywords")
     s.set_defaults(func=cmd_add_source)
+
+    s = sub.add_parser("update", help="set status/verdict/notes on a candidate (Analyst)")
+    s.add_argument("--ledger", required=True)
+    s.add_argument("--key", required=True)
+    s.add_argument("--status", default="")
+    s.add_argument("--verdict", default=None)
+    s.add_argument("--notes", default=None)
+    s.add_argument("--existing-fix", action="store_true", help="mark: someone already owns a fix")
+    s.add_argument("--workaround", action="store_true", help="mark: usable workaround exists")
+    s.set_defaults(func=cmd_update)
 
     s = sub.add_parser("rank", help="print ranked candidate report")
     s.add_argument("--ledger", required=True)

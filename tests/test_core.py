@@ -75,6 +75,15 @@ class CoreTest(unittest.TestCase):
         self.assertTrue(cand.existing_fix)
         self.assertEqual(cand.auto_status(), "TUNDA")  # never READY while someone owns the fix
 
+    def test_update_candidate_sets_existing_fix(self):
+        seed_from_recon(self.ledger, SAMPLE_RECON)
+        cand = next(iter(self.ledger.candidates.values()))
+        self.ledger.update_candidate(cand.key, status="TUNDA", verdict="Tunda",
+                                     notes="fix diklaim di fork orang lain", existing_fix=True)
+        self.assertEqual(cand.status, "TUNDA")
+        self.assertTrue(cand.existing_fix)
+        self.assertEqual(cand.auto_status(), "TUNDA")
+
     def test_ready_when_repeated_and_clean(self):
         self.ledger.upsert_issue({
             "title": "stream close QueueFull pump deadlock",

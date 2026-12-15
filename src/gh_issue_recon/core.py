@@ -191,6 +191,24 @@ class Ledger:
         cand.notes = (cand.notes + " " + quote[:200]).strip()
         return self.add_source(cand, kind, url, date=date, quote=quote)
 
+    def update_candidate(self, key: str, status=None, verdict=None, notes=None,
+                         existing_fix=None, workaround=None):
+        cand = self.candidates.get(key)
+        if cand is None:
+            raise KeyError(f"candidate key not found: {key}")
+        if status:
+            cand.status = status
+        if verdict is not None:
+            cand.verdict = verdict
+        if notes is not None:
+            cand.notes = notes
+        if existing_fix is not None:
+            cand.existing_fix = bool(existing_fix)
+        if workaround is not None:
+            cand.workaround = bool(workaround)
+        cand.updated_at = time.time()
+        return cand
+
     def ranked(self) -> list[Candidate]:
         return sorted(self.candidates.values(),
                       key=lambda c: (c.b, c.score()["points"], c.comments), reverse=True)
