@@ -25,6 +25,8 @@ otherwise falls back to the public GitHub HTTP API.
 pip install -e .
 
 # 1. scan fresh issues from target repos into a ledger
+#    (top commented candidates also get their comments scanned for
+#    existing-fix claims: --comment-limit, default 5, 0 disables)
 gh-issue-recon scan --ledger ledger.json \
   --repo langchain-ai/langchain \
   --repo langchain-ai/langgraph \

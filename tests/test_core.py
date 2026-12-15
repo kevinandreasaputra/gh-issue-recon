@@ -97,6 +97,40 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(cand.b, 2)
         self.assertEqual(cand.auto_status(), "READY")
 
+    def test_comment_existing_fix_blocks_ready(self):
+        self.ledger.upsert_issue({
+            "title": "delete without ids raises ValueError",
+            "html_url": "https://github.com/x/y/issues/3",
+            "number": 3, "created_at": "2026-12-01", "comments": 4,
+            "reactions": {"total_count": 4},
+            "body": "Traceback ```code``` Expected: delete Actual: ValueError. No workaround reported.",
+        }, "x/y")
+        cand = next(iter(self.ledger.candidates.values()))
+        self.ledger.add_external(cand.key, "reddit", "https://reddit.com/r/example/3")
+        self.assertEqual(cand.auto_status(), "READY")
+        cand.status = "READY"
+        hit = self.ledger.upsert_comments(cand, [
+            {"body": "Same here, thanks for the repro.",
+             "html_url": "https://github.com/x/y/issues/3#issuecomment-1"},
+            {"body": "I already have a tested fix on my fork, branch fix/qdrant-none-ids.",
+             "html_url": "https://github.com/x/y/issues/3#issuecomment-2"},
+        ])
+        self.assertIsNotNone(hit)
+        self.assertTrue(cand.existing_fix)
+        self.assertEqual(cand.status, "TUNDA")
+        self.assertEqual(cand.b, 2)  # a comment is not independent evidence
+        self.assertIn("issuecomment-2", cand.notes)
+
+    def test_comments_without_fix_claim_change_nothing(self):
+        seed_from_recon(self.ledger, SAMPLE_RECON)
+        cand = next(iter(self.ledger.candidates.values()))
+        hit = self.ledger.upsert_comments(cand, [
+            {"body": "Can reproduce on 0.3.1 too.",
+             "html_url": "https://github.com/x/y/issues/1#issuecomment-9"},
+        ])
+        self.assertIsNone(hit)
+        self.assertFalse(cand.existing_fix)
+
 
 if __name__ == "__main__":
     unittest.main()

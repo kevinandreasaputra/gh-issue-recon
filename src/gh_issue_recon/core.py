@@ -184,6 +184,28 @@ class Ledger:
                         quote=body[:200], repo=repo, number=issue.get("number"))
         return cand
 
+    def upsert_comments(self, cand: Candidate, comments: list[dict]):
+        """Scan issue comments for existing-fix claims (not only the issue body).
+
+        A comment is not independent evidence, so it never adds a source or
+        raises ``b``: a claimed fix just blocks READY and is recorded in notes.
+        Returns the first matching comment, or None.
+        """
+        for comment in comments:
+            body = comment.get("body", "") or ""
+            if not has_existing_fix(body):
+                continue
+            cand.existing_fix = True
+            url = comment.get("html_url") or comment.get("url", "")
+            note = f"Klaim fix sudah ada di komentar: {url}".strip()
+            if note not in cand.notes:
+                cand.notes = (cand.notes + " " + note).strip()
+            if cand.status in ("BARU", "TUNDA", "READY"):
+                cand.status = cand.auto_status()
+            cand.updated_at = time.time()
+            return comment
+        return None
+
     def add_external(self, key: str, kind: str, url: str, quote: str = "", date: str = ""):
         cand = self.candidates.get(key)
         if cand is None:

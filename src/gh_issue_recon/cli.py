@@ -33,6 +33,33 @@ def _http_search(query: str, per_page: int) -> list[dict]:
         return json.loads(resp.read()).get("items", [])
 
 
+def _gh_comments(repo: str, number: int, per_page: int = 100) -> list[dict]:
+    out = subprocess.run(
+        ["gh", "api", f"repos/{repo}/issues/{number}/comments", "-f", f"per_page={per_page}"],
+        capture_output=True, text=True, timeout=60,
+    )
+    if out.returncode != 0:
+        raise RuntimeError(f"gh api failed: {out.stderr[:400]}")
+    return json.loads(out.stdout)
+
+
+def _http_comments(repo: str, number: int, per_page: int = 100) -> list[dict]:
+    url = f"https://api.github.com/repos/{repo}/issues/{number}/comments?per_page={per_page}"
+    req = urllib.request.Request(
+        url,
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "gh-issue-recon"},
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 - fixed API host
+        return json.loads(resp.read())
+
+
+def fetch_comments(repo: str, number: int, use_gh: bool = True) -> list[dict]:
+    try:
+        return _gh_comments(repo, number) if use_gh else _http_comments(repo, number)
+    except Exception:
+        return _http_comments(repo, number)
+
+
 def scan_github(repo: str, days: int = 14, limit: int = 15, use_gh: bool = True) -> list[dict]:
     since = (date.today() - timedelta(days=days)).isoformat()
     query = f"repo:{repo} is:issue is:open created:>={since}"
@@ -50,7 +77,21 @@ def cmd_scan(args) -> int:
         for issue in issues:
             ledger.upsert_issue(issue, repo)
             total += 1
-        print(f"{repo}: {len(issues)} issues scanned")
+        hits, scanned = 0, 0
+        if args.comment_limit > 0:
+            for cand in ledger.ranked():
+                nums = cand.numbers.get(repo) or []
+                if not nums or cand.comments <= 0 or cand.existing_fix:
+                    continue
+                if scanned >= args.comment_limit:
+                    break
+                comments = fetch_comments(repo, nums[0], use_gh=not args.http)
+                scanned += 1
+                hit = ledger.upsert_comments(cand, comments)
+                if hit:
+                    hits += 1
+                    print(f"{cand.key}: existing-fix claim in comment {hit.get('html_url', '')}")
+        print(f"{repo}: {len(issues)} issues scanned ({hits} existing-fix comment claims)")
     ledger.save()
     print(f"ledger: {len(ledger.candidates)} candidates ({total} issues) -> {args.ledger}")
     return 0
@@ -116,6 +157,8 @@ def main(argv=None) -> int:
     s.add_argument("--days", type=int, default=14)
     s.add_argument("--limit", type=int, default=15)
     s.add_argument("--http", action="store_true", help="use plain HTTP API instead of gh CLI")
+    s.add_argument("--comment-limit", type=int, default=5,
+                   help="max candidate issues per repo to fetch comments for (0 disables)")
     s.set_defaults(func=cmd_scan)
 
     s = sub.add_parser("seed-recon", help="import a Scout recon markdown report")
