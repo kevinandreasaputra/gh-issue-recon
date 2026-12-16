@@ -43,6 +43,9 @@ gh-issue-recon add-source --ledger ledger.json --kind threads \
 
 # 4. ranked report: READY = b>=2 independent sources, score>=5, no existing fix
 gh-issue-recon rank --ledger ledger.json --md report.md
+
+# 5. weekly digest (status counts, top candidates, evidence from the last 7 days)
+gh-issue-recon digest --ledger ledger.json --md digest.md
 ```
 
 ## Scoring (transparent heuristic v1)

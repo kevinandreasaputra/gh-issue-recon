@@ -10,7 +10,7 @@ import urllib.request
 from datetime import date, timedelta
 from pathlib import Path
 
-from .core import Ledger, render_report, seed_from_recon
+from .core import Ledger, render_digest, render_report, seed_from_recon
 
 
 def _gh_search(query: str, per_page: int) -> list[dict]:
@@ -147,6 +147,17 @@ def cmd_rank(args) -> int:
     return 0
 
 
+def cmd_digest(args) -> int:
+    ledger = Ledger(args.ledger)
+    text = render_digest(ledger, limit=args.limit, today=args.today or None)
+    if args.md:
+        Path(args.md).write_text(text)
+        print(f"digest -> {args.md}")
+    else:
+        print(text, end="")
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="gh-issue-recon", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -191,6 +202,13 @@ def main(argv=None) -> int:
     s.add_argument("--limit", type=int, default=10)
     s.add_argument("--md", default="")
     s.set_defaults(func=cmd_rank)
+
+    s = sub.add_parser("digest", help="weekly digest: status counts, top candidates, new evidence")
+    s.add_argument("--ledger", required=True)
+    s.add_argument("--limit", type=int, default=5)
+    s.add_argument("--today", default="", help="ISO date anchoring the 7-day window (default: today)")
+    s.add_argument("--md", default="", help="write digest markdown to this path instead of stdout")
+    s.set_defaults(func=cmd_digest)
 
     args = p.parse_args(argv)
     return args.func(args)

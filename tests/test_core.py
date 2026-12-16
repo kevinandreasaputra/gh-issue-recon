@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from gh_issue_recon.core import (
     Ledger, fingerprint, has_existing_fix, has_repro, has_workaround,
-    seed_from_recon, title_key,
+    render_digest, seed_from_recon, title_key,
 )
 
 SAMPLE_RECON = """# Recon harian — contoh
@@ -120,6 +120,36 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(cand.status, "TUNDA")
         self.assertEqual(cand.b, 2)  # a comment is not independent evidence
         self.assertIn("issuecomment-2", cand.notes)
+
+    def test_digest_counts_top_and_week_evidence(self):
+        seed_from_recon(self.ledger, SAMPLE_RECON)
+        cand = next(iter(self.ledger.candidates.values()))
+        self.ledger.add_external(cand.key, "threads", "https://www.threads.net/t/new",
+                                 date="2026-12-15")
+        self.ledger.add_external(cand.key, "hn", "https://news.ycombinator.com/item?id=old",
+                                 date="2025-01-01")
+        text = render_digest(self.ledger, limit=3, today="2026-12-16")
+        self.assertIn("Total kandidat: 1", text)
+        self.assertIn("TUNDA: 1", text)
+        self.assertIn(cand.title[:40], text)
+        self.assertIn("- threads: 1 sumber", text)   # inside the 7-day window
+        self.assertNotIn("hn: 1 sumber", text)       # older than the window
+        self.assertIn("Tidak ada READY", text)
+
+    def test_digest_lists_ready_candidates(self):
+        self.ledger.upsert_issue({
+            "title": "stream close QueueFull pump deadlock",
+            "html_url": "https://github.com/x/y/issues/4",
+            "number": 4, "created_at": "2026-12-01", "comments": 6,
+            "reactions": {"total_count": 4},
+            "body": "Traceback ```repro``` Expected: close Actual: QueueFull. No workaround reported.",
+        }, "x/y")
+        cand = next(iter(self.ledger.candidates.values()))
+        self.ledger.add_external(cand.key, "reddit", "https://reddit.com/r/example/4")
+        cand.status = "READY"
+        text = render_digest(self.ledger, today="2026-12-16")
+        self.assertIn("1 kandidat READY siap dibangun", text)
+        self.assertIn(cand.key, text)
 
     def test_comments_without_fix_claim_change_nothing(self):
         seed_from_recon(self.ledger, SAMPLE_RECON)

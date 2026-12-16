@@ -12,6 +12,7 @@ import json
 import re
 import time
 from dataclasses import dataclass, field, asdict
+from datetime import date, timedelta
 from pathlib import Path
 
 STOPWORDS = {
@@ -301,4 +302,71 @@ def render_report(ledger: Ledger, limit: int = 10) -> str:
             f"| {i} | {c.title[:80]} | {c.b} | {sc['points']} | {c.status} | {repos} | {'; '.join(sc['reasons'])} |"
         )
     lines += ["", "Gate: READY hanya bila b>=2 (sumber independen) dan skor>=5 dan tidak ada klaim fix-existing."]
+    return "\n".join(lines) + "\n"
+
+
+def _week_source_counts(ledger: Ledger, cutoff: date) -> dict[str, int]:
+    """Count sources per kind added on/after ``cutoff`` (undated sources skipped)."""
+    counts: dict[str, int] = {}
+    for c in ledger.candidates.values():
+        for s in c.sources:
+            try:
+                day = date.fromisoformat((s.get("date") or "")[:10])
+            except ValueError:
+                continue
+            if day >= cutoff:
+                kind = s.get("kind", "")
+                counts[kind] = counts.get(kind, 0) + 1
+    return counts
+
+
+def render_digest(ledger: Ledger, limit: int = 5, today=None) -> str:
+    """Compact weekly digest: status counts, top candidates, new evidence, next action.
+
+    ``today`` is an ISO date string or :class:`datetime.date`; it anchors the
+    7-day evidence window so the output is reproducible in tests.
+    """
+    if today is None:
+        today = date.today()
+    elif isinstance(today, str):
+        today = date.fromisoformat(today)
+    cutoff = today - timedelta(days=7)
+
+    counts: dict[str, int] = {}
+    for c in ledger.candidates.values():
+        counts[c.status] = counts.get(c.status, 0) + 1
+    status_line = " · ".join(f"{k}: {counts[k]}" for k in sorted(counts)) or "kosong"
+
+    lines = [
+        f"# Digest ledger gh-issue-recon — {today.isoformat()}",
+        "",
+        f"Total kandidat: {len(ledger.candidates)} · {status_line}",
+        "",
+        f"## Teratas (maks {limit})",
+        "",
+        "| # | Judul | b | Skor | Status | Repos |",
+        "|---|---|---|---|---|---|",
+    ]
+    for i, c in enumerate(ledger.ranked()[:limit], 1):
+        sc = c.score()
+        lines.append(
+            f"| {i} | {c.title[:80]} | {c.b} | {sc['points']} | {c.status} | {', '.join(c.repos) or '-'} |"
+        )
+
+    week = _week_source_counts(ledger, cutoff)
+    lines += ["", "## Bukti 7 hari terakhir", ""]
+    if week:
+        lines += [f"- {kind}: {n} sumber" for kind, n in sorted(week.items(), key=lambda kv: -kv[1])]
+    else:
+        lines.append("- belum ada sumber baru")
+
+    ready = [c for c in ledger.candidates.values() if c.status == "READY"]
+    lines += ["", "## Aksi berikut", ""]
+    if ready:
+        lines.append(f"- {len(ready)} kandidat READY siap dibangun: " + ", ".join(c.key for c in ready))
+    else:
+        best = [c for c in ledger.ranked() if c.b == 1][:3]
+        hint = ", ".join(f"{c.key} ({c.score()['points']})" for c in best)
+        tail = f" ({hint})" if hint else "."
+        lines.append("- Tidak ada READY: buru bukti kedua untuk kandidat b=1 skor tertinggi" + tail)
     return "\n".join(lines) + "\n"
