@@ -14,8 +14,9 @@ from .core import Ledger, render_digest, render_report, seed_from_recon
 
 
 def _gh_search(query: str, per_page: int) -> list[dict]:
+    q = urllib.parse.quote(query, safe="")
     out = subprocess.run(
-        ["gh", "api", "search/issues", "-f", f"q={query}", "-f", f"per_page={per_page}"],
+        ["gh", "api", f"search/issues?q={q}&per_page={per_page}"],
         capture_output=True, text=True, timeout=60,
     )
     if out.returncode != 0:
@@ -35,7 +36,7 @@ def _http_search(query: str, per_page: int) -> list[dict]:
 
 def _gh_comments(repo: str, number: int, per_page: int = 100) -> list[dict]:
     out = subprocess.run(
-        ["gh", "api", f"repos/{repo}/issues/{number}/comments", "-f", f"per_page={per_page}"],
+        ["gh", "api", f"repos/{repo}/issues/{number}/comments?per_page={per_page}"],
         capture_output=True, text=True, timeout=60,
     )
     if out.returncode != 0:
